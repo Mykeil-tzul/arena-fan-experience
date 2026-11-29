@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arena Fan Experience | Concessions</title>
+<style>
+:root{font-family:system-ui,sans-serif;color:#14252a;background:#f5f4ed}
+body{margin:0}main{max-width:980px;margin:auto;padding:clamp(20px,5vw,64px)}
+header{padding:2rem;background:#182e34;color:#fff;border-radius:18px}
+header p{color:#e4f1eb;margin:0}h1{margin:.25rem 0 1rem;font-size:clamp(2.1rem,5vw,3.8rem);line-height:1}
+h2{font-size:1.25rem;margin-top:0}.filters{display:flex;gap:1rem;flex-wrap:wrap;margin:1.6rem 0}
+label{display:grid;gap:.3rem;font-weight:650}select{padding:.55rem;background:white;border:1px solid #87948a;border-radius:.4rem;color:inherit;font:inherit}
+section{background:#fff;border:1px solid #daddd0;border-radius:14px;padding:1.4rem;margin:1rem 0}
+.row{display:grid;grid-template-columns:minmax(120px,1fr) 2fr minmax(100px,1fr);gap:.8rem;align-items:center;margin:.8rem 0}
+.track{background:#edf1eb;border-radius:4px;height:16px}.bar{background:#1e755f;height:100%;border-radius:4px}
+table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:.65rem;border-bottom:1px solid #e1e6dc}th{background:#edf1eb}
+small{color:#455956}.scroll{overflow:auto}@media(max-width:480px){.row{grid-template-columns:1fr auto}.track{display:none}}
+</style>
+</head><body><main>
+<header><p>Simulated game-night app data</p><h1>Arena Fan Experience</h1><p>__SCOPE__</p></header>
+<div class="filters">
+<label>Game<select id="game"><option value="">All games</option></select></label>
+<label>Device<select id="device"><option value="">All devices</option><option>iOS</option><option>Android</option></select></label>
+<label>Game-night load<select id="load"><option value="">All periods</option><option>Peak</option><option>Off-peak</option></select></label>
+</div>
+<section aria-live="polite"><h2>Concessions funnel</h2><div id="funnel"></div><p id="overall"></p><small>Each bar shows the percentage of menu-opening sessions that reached that step.</small></section>
+<section><h2>Checkout completion by device and load</h2>
+<div class="scroll"><table><thead><tr><th>Device</th><th>Load</th><th>Checkouts</th><th>Orders</th><th>Completion</th></tr></thead><tbody id="segments"></tbody></table></div>
+<p><small>The comparison uses the selected game and includes all device and load combinations.</small></p></section>
+</main>
+<script>
+const data = __FUNNEL_JSON__;
+const stages = [["menu_open", "Opened menu"], ["cart_add", "Added to cart"],
+  ["checkout_start", "Started checkout"], ["order_completed", "Completed order"]];
+const byId = (id) => document.getElementById(id);
+const games = [...new Set(data.map((row) => row.game_id))];
+games.forEach((name) => byId("game").add(new Option(name)));
+const sum = (rows, key) => rows.reduce((total, row) => total + row[key], 0);
+const percent = (top, bottom) => bottom ? (100 * top / bottom).toFixed(1) + "%" : "—";
+function render() {
+  const selectedGame = byId("game").value;
+  const gameRows = data.filter((row) => !selectedGame || row.game_id === selectedGame);
+  const device = byId("device").value;
+  const load = byId("load").value;
+  const rows = gameRows.filter((row) => (!device || row.device === device) && (!load || row.load_band === load));
+  const opens = sum(rows, "menu_open");
+  byId("funnel").innerHTML = stages.map(([key, label]) => {
+    const count = sum(rows, key);
+    const share = percent(count, opens);
+    return `<div class="row"><span>${label}</span><div class="track" aria-hidden="true"><div class="bar" style="width:${opens ? share : "0%"}"></div></div><strong>${count.toLocaleString()} · ${share}</strong></div>`;
+  }).join("");
+  const starts = sum(rows, "checkout_start");
+  const orders = sum(rows, "order_completed");
+  byId("overall").textContent = opens
+    ? `${percent(orders, opens)} of menu-opening sessions ordered. ${percent(orders, starts)} of checkout starts completed.`
+    : "No menu-opening sessions match the filters.";
+  byId("segments").innerHTML = ["iOS", "Android"].flatMap((platform) => ["Peak", "Off-peak"].map((band) => {
+    const segment = gameRows.filter((row) => row.device === platform && row.load_band === band);
+    const started = sum(segment, "checkout_start");
+    const finished = sum(segment, "order_completed");
+    return `<tr><td>${platform}</td><td>${band}</td><td>${started.toLocaleString()}</td><td>${finished.toLocaleString()}</td><td>${percent(finished, started)}</td></tr>`;
+  })).join("");
+}
+["game", "device", "load"].forEach((key) => byId(key).addEventListener("change", render));
+render();
+</script></body></html>

@@ -1,0 +1,12 @@
+{
+  "games": 24,
+  "sessions": 120000,
+  "events": 272621,
+  "seed": 42,
+  "totals": {
+    "menu_open": 97346,
+    "cart_add": 64542,
+    "checkout_start": 54312,
+    "order_completed": 41338
+  }
+}
