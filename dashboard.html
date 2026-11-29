@@ -28,9 +28,10 @@ small{color:#455956}.scroll{overflow:auto}@media(max-width:480px){.row{grid-temp
 <section><h2>Checkout completion by device and load</h2>
 <div class="scroll"><table><thead><tr><th>Device</th><th>Load</th><th>Checkouts</th><th>Orders</th><th>Completion</th></tr></thead><tbody id="segments"></tbody></table></div>
 <p><small>The comparison uses the selected game and includes all device and load combinations.</small></p></section>
-</main>
+<section><h2>Try a checkout scenario</h2><p>What if the selected segment completed more of its checkouts? This is arithmetic on simulated data, not a measured treatment effect.</p><label>Hypothetical checkout completion (%)<input id="target" type="number" min="0" max="100" value="80" step="1"></label><p id="scenario" aria-live="polite"></p></section><section><h2>What would you investigate?</h2><p>Compare app versions, checkout latency, errors and payment outcomes before proposing a change. A real experiment needs stable assignments, a predeclared success metric and duplicate-charge guardrails.</p><p><a href="funnel.csv">Download counts</a> · <a href="summary.json">Simulation provenance</a> · <a href="https://github.com/Mykeil-tzul/arena-fan-experience">Methods, SQL and tests</a></p></section></main>
 <script>
 const data = __FUNNEL_JSON__;
+document.getElementById("target").addEventListener("input",()=>render());
 const stages = [["menu_open", "Opened menu"], ["cart_add", "Added to cart"],
   ["checkout_start", "Started checkout"], ["order_completed", "Completed order"]];
 const byId = (id) => document.getElementById(id);
@@ -45,13 +46,15 @@ function render() {
   const load = byId("load").value;
   const rows = gameRows.filter((row) => (!device || row.device === device) && (!load || row.load_band === load));
   const opens = sum(rows, "menu_open");
+  const starts=sum(rows,"checkout_start"), orders=sum(rows,"order_completed");
+  const target=Number(byId('target').value);
+  byId('scenario').textContent=Number.isFinite(target)&&target>=0&&target<=100 ? `${starts.toLocaleString()} selected checkouts × ${target}% = ${Math.round(starts*target/100).toLocaleString()} hypothetical orders, a difference of ${Math.round(starts*target/100-orders).toLocaleString()} versus observed simulated orders. No incremental revenue is inferred.` : 'Enter a percentage from 0 to 100.';
+
   byId("funnel").innerHTML = stages.map(([key, label]) => {
     const count = sum(rows, key);
     const share = percent(count, opens);
     return `<div class="row"><span>${label}</span><div class="track" aria-hidden="true"><div class="bar" style="width:${opens ? share : "0%"}"></div></div><strong>${count.toLocaleString()} · ${share}</strong></div>`;
   }).join("");
-  const starts = sum(rows, "checkout_start");
-  const orders = sum(rows, "order_completed");
   byId("overall").textContent = opens
     ? `${percent(orders, opens)} of menu-opening sessions ordered. ${percent(orders, starts)} of checkout starts completed.`
     : "No menu-opening sessions match the filters.";
